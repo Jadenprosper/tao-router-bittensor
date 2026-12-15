@@ -1,162 +1,678 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TAO Router — Bittensor Subnet Health & Cost Router</title>
-<meta name="description" content="Route Bittensor subnet requests to the healthiest, cheapest subnet that meets your latency target.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Inter+Tight:wght@500;700;900&display=swap" rel="stylesheet">
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TAO Router — Bittensor Subnet Health &amp; Cost Router</title>
+<meta name="description" content="Route Bittensor subnet requests to the healthiest, cheapest subnet that meets your latency target, with a ranked fallback chain and an auditable decision trace.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#040806;color:#e8f5ec;font-family:"Inter Tight",system-ui,sans-serif;padding-bottom:104px}
-a{color:#5eead4}.mono{font-family:"JetBrains Mono",monospace}
-.top{position:sticky;top:0;z-index:60;background:rgba(4,8,6,.92);backdrop-filter:blur(14px);border-bottom:1px solid #173327}
-.topin{max-width:1240px;margin:auto;padding:14px 20px;display:flex;align-items:center;gap:16px;justify-content:space-between}
-.logo{font-weight:900;letter-spacing:-.04em;font-size:24px}.logo b{color:#34f5a2}.badge{font:700 10px "JetBrains Mono";letter-spacing:.14em;border:1px solid #245c42;color:#8fffc4;padding:6px 9px;border-radius:999px}
-.cta{background:#34f5a2;color:#03130a;border:0;border-radius:999px;padding:11px 18px;font-weight:900;cursor:pointer}
-.wrap{max-width:1240px;margin:auto;padding:28px 20px 40px}
-.screen{display:none}.screen.on{display:block;animation:up .45s ease both}@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.kick{font:800 11px "JetBrains Mono";letter-spacing:.22em;color:#34f5a2}h1{font-size:clamp(42px,7vw,84px);line-height:.9;letter-spacing:-.055em;margin:12px 0}h1 em{color:#34f5a2;font-style:normal}h2{font-size:clamp(30px,4vw,48px);letter-spacing:-.04em;margin:8px 0 14px}
-.lede{color:#a9c4b2;font-size:19px;line-height:1.55;max-width:760px}
-.grid{display:grid;gap:16px}.g5{grid-template-columns:repeat(5,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1.35fr .85fr}
-.card{background:linear-gradient(160deg,#0a1710,#060d09);border:1px solid #1b3a2a;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
-.kpi b{font:800 34px "JetBrains Mono";display:block}.kpi span,.lab{font:700 10px "JetBrains Mono";letter-spacing:.16em;color:#7fa28d;text-transform:uppercase}.good{color:#34f5a2}.cyan{color:#22d3ee}.amber{color:#fbbf24}.red{color:#fb7185}
-table{width:100%;border-collapse:collapse;font-family:"JetBrains Mono";font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #173327}th{color:#7fa28d;font-size:10px;letter-spacing:.14em}tr[data-sn]{cursor:pointer}tr[data-sn]:hover,tr.sel{background:#0d2417}
-.pill{display:inline-block;padding:4px 8px;border-radius:999px;border:1px solid #245c42;font:700 10px "JetBrains Mono"}
-.bar{height:10px;background:#12261b;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#34f5a2,#22d3ee);border-radius:99px;transition:width .5s}
-.row{display:flex;justify-content:space-between;gap:14px;align-items:center}.mut{color:#93b09d;line-height:1.55}
-canvas{width:100%;height:220px;display:block}
-label{font:700 11px "JetBrains Mono";letter-spacing:.12em;color:#8fb69c;display:block;margin:16px 0 7px}select,input[type=range]{width:100%}select{background:#07120c;color:#e8f5ec;border:1px solid #245c42;border-radius:12px;padding:12px;font:600 14px "JetBrains Mono"}
-input[type=range]{accent-color:#34f5a2}.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{background:#07120c;color:#cfe8d8;border:1px solid #245c42;border-radius:999px;padding:9px 13px;font:700 12px "JetBrains Mono";cursor:pointer}.seg button.on{background:#34f5a2;color:#03130a}
-.term{background:#020504;border:1px solid #1b3a2a;border-radius:16px;padding:16px;font:13px/1.75 "JetBrains Mono";color:#9fffc9;white-space:pre-wrap;min-height:180px}
-.alert{border-left:3px solid #fbbf24;padding:10px 12px;background:#0b150e;margin:10px 0;border-radius:0 12px 12px 0}.alert.r{border-color:#fb7185}.alert.g{border-color:#34f5a2}
-.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:999;display:flex;gap:6px;background:rgba(6,15,10,.96);border:1px solid #245c42;border-radius:999px;padding:6px;width:min(540px,calc(100vw - 24px));box-shadow:0 18px 50px rgba(0,0,0,.6)}
-.tabs button{flex:1;border:0;background:transparent;color:#b9d6c3;border-radius:999px;padding:10px 6px;font:800 11px "JetBrains Mono";letter-spacing:.08em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}.tabs svg{width:20px;height:20px}.tabs button.on{background:#34f5a2;color:#03130a}
-.toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,20px);background:#34f5a2;color:#03130a;font-weight:900;padding:12px 18px;border-radius:999px;opacity:0;visibility:hidden;transition:.3s;z-index:1000}.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
-footer{border-top:1px solid #173327;margin-top:42px;padding:26px 0;color:#7fa28d;font:12px "JetBrains Mono";line-height:1.8}
-@media(max-width:900px){.g5{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}table{font-size:11px}.hide{display:none}}
+:root{
+ --bg:#070a08;--panel:#0b100d;--panel2:#0e1510;--line:#1d2a21;--line2:#2a3d30;
+ --ink:#eef4ef;--body:#b7c6ba;--mut:#7e927f;--faint:#57695a;
+ --mint:#3ddc97;--mint-d:#0d2b1e;--cyan:#38bdf8;--amber:#f5b544;--red:#f26d6d;
+ --r:14px;--max:1220px;
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Inter Tight",system-ui,sans-serif;padding-bottom:108px;-webkit-font-smoothing:antialiased}
+::selection{background:var(--mint);color:#04120a}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+.mono{font-family:"JetBrains Mono",monospace}.num{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.lab{font:700 10.5px "JetBrains Mono";letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+.kick{font:700 11px "JetBrains Mono";letter-spacing:.24em;text-transform:uppercase;color:var(--mint)}
+h1{font-size:clamp(40px,5.6vw,68px);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:14px 0 18px}
+h1 em{font-style:normal;color:var(--mint)}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.12;letter-spacing:-.025em;font-weight:750;margin:10px 0 12px}
+h3{font-size:19px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+.lede{color:var(--body);font-size:18.5px;line-height:1.62;max-width:640px;margin:0}
+.mut{color:var(--body)}.small{font-size:13.5px;color:var(--mut);line-height:1.6}
+.good{color:var(--mint)}.cyan{color:var(--cyan)}.amber{color:var(--amber)}.red{color:var(--red)}
+
+/* header */
+.top{position:sticky;top:0;z-index:60;background:rgba(7,10,8,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topin{max-width:var(--max);margin:auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:28px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:-.02em;font-size:19px;color:var(--ink)}
+.logo:hover{text-decoration:none}
+.mark{width:30px;height:30px;border:1px solid var(--line2);border-radius:8px;display:grid;place-items:center;background:var(--panel)}
+.mark svg{width:17px;height:17px;stroke:var(--mint)}
+.logo b{color:var(--mint);font-weight:800}
+.topnav{display:flex;gap:4px;margin-left:8px}
+.topnav button{background:none;border:0;color:var(--body);font:600 14px "Inter Tight";padding:8px 13px;border-radius:8px;cursor:pointer}
+.topnav button:hover{color:var(--ink);background:var(--panel2)}
+.topnav button.on{color:var(--mint)}
+.topright{margin-left:auto;display:flex;align-items:center;gap:14px}
+.badge{font:700 10px "JetBrains Mono";letter-spacing:.14em;border:1px solid var(--line2);color:var(--amber);padding:6px 10px;border-radius:999px;white-space:nowrap}
+.btn{background:var(--mint);color:#04120a;border:1px solid var(--mint);border-radius:10px;padding:11px 19px;font:700 14.5px "Inter Tight";cursor:pointer;transition:background .15s}
+.btn:hover{background:#5ce8ab}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line2)}
+.btn.ghost:hover{border-color:var(--mint);color:var(--mint)}
+.btn.sm{padding:8px 14px;font-size:13.5px}
+
+/* screens + sections */
+.screen{display:none}.screen.on{display:block;animation:up .4s ease both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+section.blk{padding:64px 0;border-top:1px solid var(--line)}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;margin-bottom:34px;flex-wrap:wrap}
+.sec-head p{max-width:460px;margin:0;color:var(--body)}
+
+/* hero */
+.hero{padding:72px 0 56px}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.hero-cta{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
+.hero-note{margin-top:18px;font:12.5px "JetBrains Mono";color:var(--faint)}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.board-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);display:inline-block;margin-right:8px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.board-row{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+.board-row:last-child{border-bottom:0}
+.board-row:hover{background:var(--panel2)}
+.board-row.sel{background:var(--mint-d);box-shadow:inset 3px 0 0 var(--mint)}
+.board-row .sn{font-weight:700}.board-row .sn span{color:var(--mut);font-weight:500}
+.tag{font:700 9.5px "JetBrains Mono";letter-spacing:.12em;padding:4px 8px;border:1px solid var(--line2);border-radius:999px;color:var(--body);white-space:nowrap}
+.tag.primary{color:#04120a;background:var(--mint);border-color:var(--mint)}
+.tag.fb{color:var(--cyan);border-color:#1e3a47}
+.board-f{padding:13px 18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font:12px "JetBrains Mono";color:var(--mut)}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.kpi{padding:22px 22px 18px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi b{font:700 30px "JetBrains Mono";letter-spacing:-.02em;display:block;line-height:1.1}
+.kpi span{font:700 10px "JetBrains Mono";letter-spacing:.16em;text-transform:uppercase;color:var(--mut);display:block;margin-top:7px}
+.kpi i{font:500 12px "JetBrains Mono";font-style:normal;color:var(--faint);display:block;margin-top:3px}
+
+/* cards, tables */
+.grid{display:grid;gap:20px}.g2{grid-template-columns:1.4fr .9fr}.g2e{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:26px}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:700 10px "JetBrains Mono";letter-spacing:.15em;text-transform:uppercase;color:var(--faint);text-align:left;padding:0 10px 11px;border-bottom:1px solid var(--line2)}
+td{padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr[data-sn]{cursor:pointer}tbody tr[data-sn]:hover td{background:var(--panel2)}
+tbody tr.sel td{background:var(--mint-d)}
+td.r,th.r{text-align:right}
+.sn-name{font-weight:700}.sn-name span{color:var(--mut);font-weight:500}
+.scorebar{height:5px;background:#16211a;border-radius:99px;overflow:hidden;width:92px;display:inline-block;vertical-align:middle;margin-right:10px}
+.scorebar i{display:block;height:100%;background:var(--mint);border-radius:99px;transition:width .5s}
+.bar{height:7px;background:#16211a;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint);border-radius:99px;transition:width .5s}
+.row{display:flex;justify-content:space-between;gap:14px;align-items:center}
+canvas{width:100%;height:216px;display:block}
+.alert{display:grid;grid-template-columns:8px 1fr;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}
+.alert:last-child{border-bottom:0;padding-bottom:2px}
+.alert .pt{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--amber)}
+.alert.g .pt{background:var(--mint)}.alert.r .pt{background:var(--red)}
+.alert b{font-size:14.5px}.alert p{margin:2px 0 0;color:var(--body);font-size:14px;line-height:1.55}
+.alert time{font:11px "JetBrains Mono";color:var(--faint)}
+
+/* steps / compare / code */
+.steps{border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:72px 1fr 1.2fr;gap:28px;padding:28px 0;border-bottom:1px solid var(--line);align-items:start}
+.step .no{font:700 13px "JetBrains Mono";color:var(--mint);padding-top:4px}
+.step p{margin:0;color:var(--body)}
+code.inl{font:13px "JetBrains Mono";background:var(--panel2);border:1px solid var(--line);padding:2px 7px;border-radius:6px;color:var(--mint)}
+pre{background:#050807;border:1px solid var(--line);border-radius:var(--r);padding:22px;overflow:auto;font:13px/1.75 "JetBrains Mono";color:#c9e8d4;margin:0}
+pre .cm{color:var(--faint)}pre .kw{color:var(--cyan)}pre .st{color:var(--amber)}
+.vs td:first-child{color:var(--mut);width:34%}
+.vs .bad{color:#c99}.vs .ok{color:var(--ink)}
+details{border-bottom:1px solid var(--line)}
+details summary{cursor:pointer;padding:20px 4px;font-weight:700;font-size:16.5px;list-style:none;display:flex;justify-content:space-between;gap:20px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";font-family:"JetBrains Mono";color:var(--mint);font-weight:700}
+details[open] summary::after{content:"–"}
+details p{margin:0 4px 22px;color:var(--body);max-width:760px}
+
+/* router controls */
+.preset{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.preset button{background:var(--panel2);border:1px solid var(--line2);color:var(--body);border-radius:999px;padding:8px 15px;font:600 13px "Inter Tight";cursor:pointer}
+.preset button:hover{color:var(--ink)}
+.preset button.on{background:var(--mint);border-color:var(--mint);color:#04120a}
+.ctl{padding:17px 0;border-bottom:1px solid var(--line)}
+.ctl:last-of-type{border-bottom:0}
+.ctl-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.ctl-h label{font:700 10.5px "JetBrains Mono";letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.ctl-h output{font:700 15px "JetBrains Mono";color:var(--mint)}
+.ctl p{margin:8px 0 0;font-size:13px;color:var(--faint);line-height:1.5}
+input[type=range]{width:100%;accent-color:var(--mint);height:26px;cursor:pointer}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{background:var(--panel2);color:var(--body);border:1px solid var(--line2);border-radius:9px;padding:9px 14px;font:600 13px "Inter Tight";cursor:pointer}
+.seg button.on{background:var(--mint);border-color:var(--mint);color:#04120a}
+.chain{display:flex;align-items:stretch;gap:0;margin:6px 0 4px;flex-wrap:wrap}
+.node{flex:1;min-width:128px;border:1px solid var(--line2);border-radius:11px;padding:14px 16px;background:var(--panel2)}
+.node.primary{border-color:var(--mint);background:var(--mint-d)}
+.node .lab{display:block;margin-bottom:5px}.node b{font-size:16px}
+.node small{display:block;color:var(--mut);font:12px "JetBrains Mono";margin-top:3px}
+.arrow{display:grid;place-items:center;padding:0 9px;color:var(--faint);font-family:"JetBrains Mono"}
+.term{background:#050807;border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font:13px/1.8 "JetBrains Mono";color:#b9e6cb;white-space:pre-wrap;overflow:auto}
+.break-row{display:grid;grid-template-columns:150px 1fr 64px;gap:16px;align-items:center;padding:9px 0;font-size:14px}
+.break-row .num{text-align:right}
+.est{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:20px}
+.est div{padding:18px 20px;border-right:1px solid var(--line);background:var(--panel)}
+.est div:last-child{border-right:0}
+.est b{font:700 22px "JetBrains Mono";display:block}.est span{font:700 9.5px "JetBrains Mono";letter-spacing:.15em;text-transform:uppercase;color:var(--mut)}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:56px 0 34px;margin-top:8px}
+.foot{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:40px}
+.foot h4{font:700 10.5px "JetBrains Mono";letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 16px}
+.foot a{display:block;color:var(--body);padding:4px 0;font-size:14.5px;cursor:pointer}
+.foot a:hover{color:var(--mint);text-decoration:none}
+.foot-b{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:44px;padding-top:22px;font:12px "JetBrains Mono";color:var(--faint)}
+
+/* bottom nav + toast */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:999;display:flex;gap:4px;background:rgba(9,14,11,.97);border:1px solid var(--line2);border-radius:999px;padding:5px;width:min(520px,calc(100vw - 24px));box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.tabs button{flex:1;border:0;background:transparent;color:var(--body);border-radius:999px;padding:9px 6px;font:700 11px "JetBrains Mono";letter-spacing:.1em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:56px}
+.tabs svg{width:19px;height:19px}
+.tabs button.on{background:var(--mint);color:#04120a}
+.toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,16px);background:var(--mint);color:#04120a;font-weight:700;font-size:14.5px;padding:12px 20px;border-radius:999px;opacity:0;visibility:hidden;transition:.28s;z-index:1000;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s ease}
+.reveal.in{opacity:1;transform:none}
+@media(max-width:980px){
+ .hero-grid,.g2,.g2e{grid-template-columns:1fr}
+ .kpis{grid-template-columns:repeat(2,1fr)}.kpi{border-bottom:1px solid var(--line)}
+ .g3{grid-template-columns:1fr}.topnav{display:none}
+ .step{grid-template-columns:48px 1fr}.step p{grid-column:2}
+ .foot{grid-template-columns:1fr 1fr}.est{grid-template-columns:1fr}.est div{border-right:0;border-bottom:1px solid var(--line)}
+ .hide{display:none}section.blk{padding:48px 0}.hero{padding:48px 0 40px}
+ .break-row{grid-template-columns:110px 1fr 56px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style></head><body>
-<header class="top"><div class="topin"><div class="logo">TAO<b>ROUTER</b></div><span class="badge">SAMPLE TELEMETRY · NOT LIVE</span><button class="cta" onclick="go('router')">Route a request →</button></div></header>
+
+<header class="top"><div class="topin">
+ <a class="logo" onclick="go('overview')"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H14a4 4 0 0 0 0-8H9.5a4 4 0 0 1-3.4-6"/></svg></span>TAO<b>ROUTER</b></a>
+ <nav class="topnav">
+  <button data-go="overview" class="on" onclick="go('overview')">Overview</button>
+  <button data-go="router" onclick="go('router')">Router</button>
+  <button data-go="detail" onclick="go('detail')">Subnet detail</button>
+ </nav>
+ <div class="topright"><span class="badge">SAMPLE TELEMETRY · NOT LIVE</span><button class="btn sm" onclick="go('router')">Route a request</button></div>
+</div></header>
+
 <main class="wrap">
 
-<!-- OVERVIEW -->
+<!-- ============ OVERVIEW ============ -->
 <section id="overview" class="screen on">
-<div class="kick">01 · NETWORK OVERVIEW</div><h1>Every subnet.<br><em>One healthy route.</em></h1>
-<p class="lede">Bittensor has 128 subnets doing different jobs at different prices. TAO Router watches health, latency and cost, then sends each request to the cheapest subnet that is actually up.</p>
-<div class="grid g5" id="kpis"></div>
-<div class="grid g2" style="margin-top:16px">
-<div class="card"><div class="row"><span class="lab">Network health · 24h</span><span class="pill good">▲ STABLE</span></div><canvas id="healthChart" width="760" height="220"></canvas><p class="mut mono" style="font-size:11px">Illustrative sample telemetry for prototype judging. Live build plugs into subnet metagraph + probe endpoints; no figure here is a live network claim.</p></div>
-<div class="card"><span class="lab">Recommended route now</span><h2 id="recName">SN64 · Chutes</h2><p class="mut" id="recWhy"></p><div class="bar"><i id="recBar" style="width:96%"></i></div><p class="mono"><b class="good" id="recScore"></b> <span class="mut">router score</span></p><button class="cta" onclick="go('router')">Configure routing →</button></div>
-</div>
-<div class="grid g2" style="margin-top:16px">
-<div class="card"><span class="lab">Cheapest healthy routes · tap a row</span><table><thead><tr><th>SUBNET</th><th>HEALTH</th><th>P95</th><th>$/1K</th><th class="hide">ERRORS</th></tr></thead><tbody id="leader"></tbody></table></div>
-<div class="card"><span class="lab">Alerts feed</span><div id="alerts"></div></div>
-</div>
-<div class="grid g3" style="margin-top:16px">
-<div class="card"><span class="lab">01 · Probe</span><h2>Health first</h2><p class="mut">Regional probes score uptime, p95 latency and error rate per subnet. Sick subnets drop out before price is even considered.</p></div>
-<div class="card"><span class="lab">02 · Price</span><h2>Cost second</h2><p class="mut">Healthy candidates are ranked by cost per 1k requests against your latency target and quality weight.</p></div>
-<div class="card"><span class="lab">03 · Fallback</span><h2>Never stuck</h2><p class="mut">Every route ships with a ranked fallback chain. If the primary degrades mid-flight, the next subnet takes over.</p></div>
-</div>
+ <div class="hero"><div class="hero-grid">
+  <div>
+   <div class="kick">Bittensor subnet routing</div>
+   <h1>Every subnet.<br><em>One healthy route.</em></h1>
+   <p class="lede">Bittensor runs 128 subnets doing different jobs at different prices, with health that changes by the hour. Developers hard-code one subnet and eat the outage or the overpay. TAO Router scores every candidate and sends each request to the cheapest subnet that is actually up — with a fallback chain behind it.</p>
+   <div class="hero-cta">
+    <button class="btn" onclick="go('router')">Configure a route →</button>
+    <button class="btn ghost" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How routing works</button>
+   </div>
+   <p class="hero-note">READ-ONLY INTELLIGENCE · NO WALLET · NO KEYS · OPEN SOURCE</p>
+  </div>
+  <div class="board" aria-label="Live routing board (sample data)">
+   <div class="board-h"><span class="lab"><span class="dot"></span>Routing board · inference</span><span class="lab" id="boardClock">SAMPLE</span></div>
+   <div id="board"></div>
+   <div class="board-f"><span id="boardFootL">—</span><span id="boardFootR">—</span></div>
+  </div>
+ </div></div>
+
+ <div class="kpis reveal" id="kpis"></div>
+
+ <section class="blk reveal">
+  <div class="sec-head"><div><div class="kick">Network state</div><h2>Health first, price second.</h2></div>
+  <p>A subnet that is down is not cheap at any price. Candidates pass a health gate before cost is considered, so the leaderboard only ever shows routes that can take traffic now.</p></div>
+  <div class="grid g2">
+   <div class="card"><div class="card-h"><span class="lab">Cheapest healthy routes</span><span class="tag">TAP A ROW FOR DETAIL</span></div>
+    <table><thead><tr><th>Subnet</th><th>Task</th><th class="r">Health</th><th class="r">p95</th><th class="r">$/1k</th><th class="r hide">Errors</th></tr></thead><tbody id="leader"></tbody></table>
+    <p class="small" style="margin:16px 0 0">Sample telemetry for prototype judging. The production build reads the metagraph for registry and prices, and regional probes for health, latency and error scoring. No figure on this page is a live network claim.</p>
+   </div>
+   <div style="display:grid;gap:20px;align-content:start">
+    <div class="card"><div class="card-h"><span class="lab">Recommended route</span><span class="tag primary" id="recTag">PRIMARY</span></div>
+     <h3 id="recName" style="font-size:24px">—</h3><p class="mut" id="recWhy" style="margin:0 0 16px"></p>
+     <div class="row"><span class="lab">Router score</span><b class="num good" id="recScore">—</b></div>
+     <div class="bar" style="margin:9px 0 18px"><i id="recBar" style="width:0%"></i></div>
+     <button class="btn sm" onclick="go('router')">Tune this route →</button>
+    </div>
+    <div class="card"><div class="card-h"><span class="lab">Network health · 24h</span><span class="tag">▲ STABLE</span></div>
+     <canvas id="healthChart" width="640" height="216"></canvas>
+     <div class="row small mono"><span>24H AGO</span><span id="healthNow">—</span></div>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <section class="blk reveal" id="how">
+  <div class="sec-head"><div><div class="kick">Method</div><h2>How a route is decided.</h2></div>
+  <p>Every decision is reproducible from its inputs. The same scoring function runs in this prototype and, over live feeds, in production.</p></div>
+  <div class="steps">
+   <div class="step"><span class="no">01</span><h3>Probe</h3><p>Regional probe workers hit each subnet continuously and record uptime, p95 latency and error rate. A subnet below the health gate is excluded before price enters the conversation.</p></div>
+   <div class="step"><span class="no">02</span><h3>Score</h3><p>Surviving candidates are scored on health, cost against your budget, and latency against your target. Your quality weight shifts the balance between cheap and fast; task match keeps an inference request off a prediction subnet.</p></div>
+   <div class="step"><span class="no">03</span><h3>Route with a fallback</h3><p>The winner becomes primary, the next two form a ranked fallback chain. If the primary degrades mid-flight, traffic fails over in order instead of erroring out.</p></div>
+   <div class="step"><span class="no">04</span><h3>Show the working</h3><p>Every route emits a decision trace — candidates, scores, prices, and the estimated saving — so a routing choice can be audited after the fact, not just trusted.</p></div>
+  </div>
+ </section>
+
+ <section class="blk reveal">
+  <div class="sec-head"><div><div class="kick">Why not hard-code</div><h2>One subnet is a single point of failure.</h2></div></div>
+  <div class="grid g2">
+   <div class="card" style="padding:8px 26px"><table class="vs">
+    <tr><td>Subnet goes down</td><td class="bad">Requests fail until someone ships a fix</td></tr>
+    <tr><td>Price spikes</td><td class="bad">You keep paying the spike</td></tr>
+    <tr><td>Latency degrades</td><td class="bad">Users feel it before you see it</td></tr>
+    <tr><td>New cheaper subnet</td><td class="bad">You find out weeks later, if ever</td></tr>
+    <tr><td>Audit trail</td><td class="bad">None — the choice lives in a config file</td></tr>
+   </table><p class="lab" style="padding:14px 0 18px">Hard-coded subnet</p></div>
+   <div class="card" style="padding:8px 26px;border-color:var(--line2)"><table class="vs">
+    <tr><td>Subnet goes down</td><td class="ok">Fallback chain takes over automatically</td></tr>
+    <tr><td>Price spikes</td><td class="ok">Re-ranks to the next healthy price</td></tr>
+    <tr><td>Latency degrades</td><td class="ok">Score drops, traffic moves first</td></tr>
+    <tr><td>New cheaper subnet</td><td class="ok">Enters the ranking as soon as probes pass it</td></tr>
+    <tr><td>Audit trail</td><td class="ok">Decision trace on every route</td></tr>
+   </table><p class="lab" style="padding:14px 0 18px;color:var(--mint)">With TAO Router</p></div>
+  </div>
+ </section>
+
+ <section class="blk reveal">
+  <div class="sec-head"><div><div class="kick">For developers</div><h2>One call instead of a config file.</h2></div>
+  <p>Ask for a route with the constraints that matter; get back a primary, a fallback chain, and the reasoning.</p></div>
+  <div class="grid g2">
+   <pre><span class="cm">// Ask TAO Router where this request should go</span>
+<span class="kw">const</span> route = <span class="kw">await</span> taoRouter.route({
+  task: <span class="st">"inference"</span>,
+  budgetPer1k: <span class="st">0.025</span>,   <span class="cm">// USD ceiling</span>
+  p95TargetMs: <span class="st">700</span>,
+  qualityWeight: <span class="st">0.6</span>,
+  fallbackDepth: <span class="st">3</span>,
+});
+
+route.primary;    <span class="cm">// SN64 · Chutes</span>
+route.fallback;   <span class="cm">// [SN19, SN4]</span>
+route.trace;      <span class="cm">// scores, prices, saving</span></pre>
+   <div>
+    <div class="card" style="padding:8px 26px"><table>
+     <tr><td class="mono">route()</td><td class="mut">Ranked primary + fallback for one request profile</td></tr>
+     <tr><td class="mono">health(sn)</td><td class="mut">Uptime, p95 and error rate per subnet, by region</td></tr>
+     <tr><td class="mono">leaderboard(task)</td><td class="mut">Cheapest healthy routes for a task class</td></tr>
+     <tr><td class="mono">trace(id)</td><td class="mut">The full decision record behind a past route</td></tr>
+    </table></div>
+    <p class="small" style="margin-top:16px">Prototype surface, shown to define the contract. This page runs the same <code class="inl">score()</code> ranking engine in your browser over labeled sample telemetry.</p>
+   </div>
+  </div>
+ </section>
+
+ <section class="blk reveal">
+  <div class="grid g2">
+   <div><div class="kick">Alerts</div><h2>What changed recently.</h2>
+    <div class="card" style="padding:10px 26px" id="alerts"></div></div>
+   <div><div class="kick">Questions</div><h2>Straight answers.</h2>
+    <details open><summary>Is the data on this page live?</summary><p>No, and it says so everywhere it matters. Telemetry here is labeled sample data so judges can evaluate the routing logic. Production reads the metagraph for the subnet registry and prices, plus regional probes for health and latency, then runs the identical scoring function.</p></details>
+    <details><summary>Does TAO Router hold funds or keys?</summary><p>No. It is read-only routing intelligence: it tells your application which subnet to call. It never signs, never custodies, and needs no wallet.</p></details>
+    <details><summary>What happens when the primary subnet dies?</summary><p>The route already carries a ranked fallback chain. Traffic fails over to the next healthy subnet in order, and the trace records why.</p></details>
+    <details><summary>Can I force a specific subnet?</summary><p>Yes. Pin any subnet from its detail page and it becomes primary; TAO Router still builds the fallback chain behind it and keeps scoring the rest.</p></details>
+   </div>
+  </div>
+ </section>
 </section>
 
-<!-- ROUTER -->
+<!-- ============ ROUTER ============ -->
 <section id="router" class="screen">
-<div class="kick">02 · ROUTER</div><h1>Set the job.<br><em>We pick the subnet.</em></h1>
-<div class="grid g2">
-<div class="card"><span class="lab">Request configuration</span>
-<label>TASK</label><div class="seg" id="taskSeg"></div>
-<label>BUDGET PER 1K REQUESTS · <span id="budgetVal" class="good"></span></label><input type="range" id="budget" min="5" max="60" value="25">
-<label>LATENCY TARGET P95 · <span id="latVal" class="cyan"></span></label><input type="range" id="latency" min="200" max="1500" step="50" value="700">
-<label>QUALITY WEIGHT · <span id="qVal" class="amber"></span></label><input type="range" id="quality" min="0" max="100" value="60">
-<label>FALLBACK CHAIN</label><div class="seg" id="fbSeg"><button data-v="1" class="on">ON · 3 DEEP</button><button data-v="0">OFF</button></div>
-<p class="mut" style="margin-top:18px">Move any control — ranking, fallback order and the decision trace recompute instantly.</p>
-<button class="cta" id="runBtn">▶ Run route simulation</button> <span class="mono mut" id="runOut"></span>
-</div>
-<div class="card"><span class="lab">Ranked candidates</span><table><thead><tr><th>#</th><th>SUBNET</th><th>SCORE</th><th>P95</th><th>$/1K</th></tr></thead><tbody id="ranked"></tbody></table>
-<span class="lab" style="display:block;margin-top:18px">Fallback order</span><p class="mono" id="fallback"></p>
-<span class="lab">Cost vs p95</span><canvas id="costChart" width="520" height="220"></canvas></div>
-</div>
-<div class="card" style="margin-top:16px"><span class="lab">Decision trace</span><div class="term" id="trace"></div></div>
+ <div class="hero" style="padding-bottom:40px">
+  <div class="kick">02 · Router</div>
+  <h1>Set the job.<br><em>We pick the subnet.</em></h1>
+  <p class="lede">Every control re-ranks the field instantly — ranking, fallback chain, score breakdown and decision trace all recompute from the same scoring function.</p>
+ </div>
+
+ <div class="preset" id="presets" aria-label="Route presets"></div>
+
+ <div class="grid g2" style="align-items:start">
+  <div class="card">
+   <div class="card-h"><span class="lab">Request configuration</span><span class="tag">LIVE RE-RANK</span></div>
+   <div class="ctl"><div class="ctl-h"><label>Task</label></div><div class="seg" id="taskSeg"></div>
+    <p>Task match is a hard preference: a prediction subnet will not win an inference route on price alone.</p></div>
+   <div class="ctl"><div class="ctl-h"><label for="budget">Budget per 1k requests</label><output id="budgetVal"></output></div>
+    <input type="range" id="budget" min="5" max="60" value="25">
+    <p>Candidates above budget are penalized, not hidden — sometimes the only healthy route costs more, and you should see that.</p></div>
+   <div class="ctl"><div class="ctl-h"><label for="latency">Latency target · p95</label><output id="latVal"></output></div>
+    <input type="range" id="latency" min="200" max="1500" step="50" value="700">
+    <p>Subnets slower than target lose score in proportion to the overrun.</p></div>
+   <div class="ctl"><div class="ctl-h"><label for="quality">Quality weight</label><output id="qVal"></output></div>
+    <input type="range" id="quality" min="0" max="100" value="60">
+    <p>Left: cheapest healthy wins. Right: health and latency outrank price.</p></div>
+   <div class="ctl"><div class="ctl-h"><label for="volume">Monthly volume</label><output id="volVal"></output></div>
+    <input type="range" id="volume" min="1" max="100" value="20">
+    <p>Used only for the cost estimate below — it never changes the ranking.</p></div>
+   <div class="ctl"><div class="ctl-h"><label>Fallback chain</label></div>
+    <div class="seg" id="fbSeg"><button data-v="1" class="on">On · 3 deep</button><button data-v="0">Off</button></div>
+    <p>Off means a single route with no safety net. The trace will say so.</p></div>
+   <div style="margin-top:22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <button class="btn" id="runBtn">Run route simulation</button><span class="mono small" id="runOut"></span>
+   </div>
+  </div>
+
+  <div style="display:grid;gap:20px;align-content:start">
+   <div class="card">
+    <div class="card-h"><span class="lab">Fallback chain</span><span class="tag" id="chainTag">3 DEEP</span></div>
+    <div class="chain" id="chain"></div>
+    <div class="est" id="estimate"></div>
+   </div>
+   <div class="card">
+    <div class="card-h"><span class="lab">Ranked candidates</span><span class="tag">TAP A ROW FOR DETAIL</span></div>
+    <table><thead><tr><th>#</th><th>Subnet</th><th>Score</th><th class="r">p95</th><th class="r">$/1k</th></tr></thead><tbody id="ranked"></tbody></table>
+   </div>
+   <div class="card">
+    <div class="card-h"><span class="lab">Why the winner won</span><span class="tag" id="breakTag">—</span></div>
+    <div id="breakdown"></div>
+    <p class="small" style="margin:14px 0 0">Health is weighted first, then cost against budget and latency against target, shifted by your quality weight. Penalties apply for task mismatch, budget overrun and latency overrun. A pinned subnet overrides — and the trace records the override.</p>
+   </div>
+  </div>
+ </div>
+
+ <section class="blk reveal">
+  <div class="sec-head"><div><div class="kick">Audit</div><h2>The decision trace.</h2></div>
+  <p>What the router saw, what it scored, and what it chose — in a form you can paste into a postmortem.</p></div>
+  <div class="term" id="trace"></div>
+  <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap">
+   <button class="btn ghost sm" id="copyTrace">Copy trace</button>
+   <button class="btn ghost sm" onclick="go('overview')">Back to overview</button>
+  </div>
+ </section>
 </section>
 
-<!-- DETAIL -->
+<!-- ============ DETAIL ============ -->
 <section id="detail" class="screen">
-<div class="kick">03 · SUBNET DETAIL</div><h1 id="dTitle">SN64 · Chutes</h1><p class="lede" id="dDesc"></p>
-<div class="grid g5" id="dKpis"></div>
-<div class="grid g2" style="margin-top:16px">
-<div class="card"><span class="lab">Health & latency · 24h</span><canvas id="dChart" width="760" height="220"></canvas></div>
-<div class="card"><span class="lab">Cost breakdown · per 1k</span><div id="dCost"></div><span class="lab" style="display:block;margin-top:16px">Regional probes</span><div id="dRegions"></div></div>
-</div>
-<div class="grid g2" style="margin-top:16px">
-<div class="card"><span class="lab">Event log</span><div id="dEvents"></div></div>
-<div class="card"><span class="lab">Route through this subnet</span><p class="mut">Pin this subnet as primary and let TAO Router build the fallback chain behind it.</p><button class="cta" onclick="pinCurrent()">Pin as primary →</button><p class="mono mut" id="pinOut"></p></div>
-</div>
+ <div class="hero" style="padding-bottom:36px">
+  <div class="kick">03 · Subnet detail</div>
+  <h1 id="dTitle">—</h1>
+  <p class="lede" id="dDesc"></p>
+  <div class="hero-cta">
+   <button class="btn" onclick="pinCurrent()">Pin as primary route</button>
+   <button class="btn ghost" onclick="go('router')">See it in the ranking</button>
+  </div>
+  <p class="hero-note" id="pinOut">PINNING OVERRIDES THE SCORE — THE TRACE RECORDS IT</p>
+ </div>
+
+ <div class="kpis reveal" id="dKpis"></div>
+
+ <section class="blk reveal">
+  <div class="grid g2">
+   <div class="card"><div class="card-h"><span class="lab">Health · 24h</span><span class="tag" id="dHealthTag">—</span></div>
+    <canvas id="dChart" width="680" height="216"></canvas>
+    <div class="row small mono"><span>24H AGO</span><span id="dHealthNow">—</span></div>
+    <p class="small" style="margin:14px 0 0">Sample series generated from this subnet's health figure for the prototype. Production plots probe history per region.</p>
+   </div>
+   <div style="display:grid;gap:20px;align-content:start">
+    <div class="card"><div class="card-h"><span class="lab">Cost breakdown · per 1k</span><b class="num" id="dCostTotal">—</b></div><div id="dCost"></div></div>
+    <div class="card"><div class="card-h"><span class="lab">Regional probes</span><span class="tag">P95</span></div>
+     <table><thead><tr><th>Region</th><th class="r">p95</th><th class="r">Status</th></tr></thead><tbody id="dRegions"></tbody></table></div>
+   </div>
+  </div>
+ </section>
+
+ <section class="blk reveal">
+  <div class="grid g2">
+   <div><div class="kick">Events</div><h2>Recent subnet events.</h2>
+    <div class="card" style="padding:10px 26px" id="dEvents"></div></div>
+   <div><div class="kick">Alternatives</div><h2>Same job, other subnets.</h2>
+    <div class="card" style="padding:8px 26px"><table>
+     <thead><tr><th>Subnet</th><th class="r">Health</th><th class="r">p95</th><th class="r">$/1k</th></tr></thead>
+     <tbody id="dAlts"></tbody></table></div>
+    <p class="small" style="margin-top:14px">Alternatives are ranked by the current router settings, so changing budget or latency reorders this list too.</p>
+   </div>
+  </div>
+ </section>
 </section>
 
-<footer>TAO ROUTER · Bittensor Global Hackathon prototype · Builder: Drake (@drakegmi)<br>Telemetry on this page is labeled sample data for demonstration. Production route: metagraph indexer + regional probes + per-subnet price feeds.<br>Open source · GitHub Pages ready · No wallet, no keys, read-only routing intelligence.</footer>
+<footer>
+ <div class="foot">
+  <div>
+   <a class="logo" onclick="go('overview')" style="margin-bottom:14px"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H14a4 4 0 0 0 0-8H9.5a4 4 0 0 1-3.4-6"/></svg></span>TAO<b>ROUTER</b></a>
+   <p class="small" style="max-width:340px;margin:0">Subnet health and cost routing for Bittensor developers. Read-only intelligence — no wallet, no keys, no custody.</p>
+  </div>
+  <div><h4>Product</h4>
+   <a onclick="go('overview')">Overview</a><a onclick="go('router')">Router</a><a onclick="go('detail')">Subnet detail</a>
+   <a onclick="go('overview');setTimeout(()=>document.getElementById('how').scrollIntoView({behavior:'smooth'}),60)">How routing works</a></div>
+  <div><h4>Data</h4>
+   <a>Sample telemetry (labeled)</a><a>Metagraph registry — production</a><a>Regional probes — production</a><a>Decision traces</a></div>
+  <div><h4>Project</h4>
+   <a href="https://github.com/Jadenprosper/tao-router-bittensor" target="_blank" rel="noopener">GitHub repository</a>
+   <a>Bittensor Global Hackathon</a><a>Builder: Drake (@drakegmi)</a><a>MIT licence</a></div>
+ </div>
+ <div class="foot-b"><span>TAO ROUTER · PROTOTYPE</span><span>TELEMETRY IS SAMPLE DATA · NOT A LIVE NETWORK CLAIM</span><span>DEADLINE JAN 12, 2027</span></div>
+</footer>
 </main>
 
 <nav class="tabs" aria-label="Pages">
-<button data-go="overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>OVERVIEW</button>
-<button data-go="router"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h7a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8"/></svg>ROUTER</button>
-<button data-go="detail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>SUBNET</button>
-</nav><div class="toast" id="toast"></div>
-
+ <button data-go="overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>OVERVIEW</button>
+ <button data-go="router"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H14a4 4 0 0 0 0-8H9.5a4 4 0 0 1-3.4-6"/></svg>ROUTER</button>
+ <button data-go="detail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>SUBNET</button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
 <script>
 const SN=[
-{id:64,name:"Chutes",task:"Inference",health:97.8,p95:412,cost:.018,err:.21,cap:"High",desc:"Decentralized inference compute. Fast, cheap, deep capacity — the default workhorse route."},
-{id:19,name:"Nineteen",task:"Inference",health:95.1,p95:488,cost:.021,err:.34,cap:"High",desc:"High-throughput inference subnet with strong regional spread."},
-{id:4,name:"Targon",task:"Inference",health:93.6,p95:530,cost:.016,err:.48,cap:"Medium",desc:"Cost-aggressive inference. Cheapest healthy route when latency budget allows."},
+{id:64,name:"Chutes",task:"Inference",health:97.8,p95:412,cost:.018,err:.21,cap:"High",desc:"Decentralized inference compute. Fast, comparatively cheap, and deep capacity — the workhorse route for most inference traffic."},
+{id:19,name:"Nineteen",task:"Inference",health:95.1,p95:488,cost:.021,err:.34,cap:"High",desc:"High-throughput inference with strong regional spread. The natural first fallback when the primary degrades."},
+{id:4,name:"Targon",task:"Inference",health:93.6,p95:530,cost:.016,err:.48,cap:"Medium",desc:"Cost-aggressive inference. The cheapest healthy route when your latency budget has room in it."},
 {id:8,name:"Taoshi",task:"Prediction",health:94.4,p95:610,cost:.024,err:.29,cap:"Medium",desc:"Time-series prediction signals for trading and forecasting workloads."},
 {id:1,name:"Apex",task:"Text",health:92.9,p95:455,cost:.019,err:.52,cap:"High",desc:"Text generation and chat workloads on the original subnet."},
-{id:62,name:"Ridges",task:"Agents",health:91.7,p95:720,cost:.027,err:.61,cap:"Medium",desc:"Agent and coding-task subnet, higher latency, strong quality scores."},
-{id:9,name:"Pretrain",task:"Training",health:90.8,p95:890,cost:.031,err:.74,cap:"Low",desc:"Distributed pretraining capacity for model builders."},
-{id:44,name:"Score",task:"Vision",health:89.5,p95:660,cost:.023,err:.88,cap:"Medium",desc:"Computer-vision inference with variable regional health."}];
+{id:62,name:"Ridges",task:"Agents",health:91.7,p95:720,cost:.027,err:.61,cap:"Medium",desc:"Agent and coding-task subnet. Higher latency, stronger quality scores — worth it when quality is weighted up."},
+{id:9,name:"Pretrain",task:"Training",health:90.8,p95:890,cost:.031,err:.74,cap:"Low",desc:"Distributed pretraining capacity for model builders. Capacity is thin; the router deprioritizes it for bursts."},
+{id:44,name:"Score",task:"Vision",health:89.5,p95:660,cost:.023,err:.88,cap:"Medium",desc:"Computer-vision inference with variable regional health. Routable, watched."},
+{id:32,name:"ItsAI",task:"Text",health:93.1,p95:502,cost:.017,err:.41,cap:"Medium",desc:"Text and detection workloads at an aggressive price point."},
+{id:18,name:"Cortex.t",task:"Inference",health:94.9,p95:465,cost:.020,err:.38,cap:"High",desc:"General inference capacity with steady probe results across regions."}];
 let task="Inference",fallbackOn=1,current=SN[0],pinned=null;
 const $=id=>document.getElementById(id);
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
-function go(p){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===p));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.go===p));window.scrollTo({top:0,behavior:"smooth"});if(p==="detail")drawDetail();if(p==="router")rank()}
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>go(b.dataset.go));
-function score(s){const budget=+$("budget").value/1000,lat=+$("latency").value,q=+$("quality").value/100;
- let sc=s.health*.55+(1-Math.min(s.cost/(budget*1.6),1))*25*(1-q*.5)+(1-Math.min(s.p95/(lat*1.8),1))*20*(0.6+q*.6);
- if(s.task!==task)sc-=14; if(s.cost>budget)sc-=10; if(s.p95>lat)sc-=8; if(pinned===s.id)sc+=30; return Math.max(0,Math.min(100,sc))}
-function ranked(){return [...SN].sort((a,b)=>score(b)-score(a))}
-function line(cv,data,color,fill){const c=$(cv),x=c.getContext("2d"),W=c.width,H=c.height;x.clearRect(0,0,W,H);
- x.strokeStyle="#173327";for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,H*i/4);x.lineTo(W,H*i/4);x.stroke()}
- const mn=Math.min(...data)-2,mx=Math.max(...data)+2,px=i=>i/(data.length-1)*(W-20)+10,py=v=>H-14-((v-mn)/(mx-mn))*(H-34);
- if(fill){x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));x.lineTo(px(data.length-1),H);x.lineTo(px(0),H);x.closePath();x.fillStyle="rgba(52,245,162,.13)";x.fill()}
- x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));x.strokeStyle=color;x.lineWidth=3;x.lineJoin="round";x.stroke();
- const l=data.length-1;x.beginPath();x.arc(px(l),py(data[l]),6,0,7);x.fillStyle=color;x.fill()}
-const wave=(base,amp,n=28)=>Array.from({length:n},(_,i)=>base+Math.sin(i/3.1)*amp+Math.sin(i/1.7)*amp*.4);
+const money=v=>"$"+v.toFixed(3);
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2400)}
+function go(p){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===p));
+ document.querySelectorAll(".tabs button,.topnav button").forEach(b=>b.classList.toggle("on",b.dataset.go===p));
+ window.scrollTo({top:0,behavior:"smooth"});
+ if(p==="detail")drawDetail(); if(p==="router")rank(); observeReveals();
+}
+function parts(s){
+ const budget=+$("budget").value/1000,lat=+$("latency").value,q=+$("quality").value/100;
+ const health=s.health*.55;
+ const cost=(1-Math.min(s.cost/(budget*1.6),1))*25*(1-q*.5);
+ const latency=(1-Math.min(s.p95/(lat*1.8),1))*20*(0.6+q*.6);
+ let pen=0;const notes=[];
+ if(s.task!==task){pen+=14;notes.push("task mismatch −14")}
+ if(s.cost>budget){pen+=10;notes.push("over budget −10")}
+ if(s.p95>lat){pen+=8;notes.push("over latency target −8")}
+ const pin=pinned===s.id?30:0; if(pin)notes.push("pinned by you +30");
+ const total=Math.max(0,Math.min(100,health+cost+latency-pen+pin));
+ return{health,cost,latency,pen,pin,notes,total};
+}
+const score=s=>parts(s).total;
+const ranked=()=>[...SN].sort((a,b)=>score(b)-score(a));
+function line(cv,data,color){
+ const c=$(cv);if(!c)return;const x=c.getContext("2d"),W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ x.strokeStyle="#1d2a21";x.lineWidth=1;
+ for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,H*i/4);x.lineTo(W,H*i/4);x.stroke()}
+ const mn=Math.min(...data)-1.5,mx=Math.max(...data)+1.5;
+ const px=i=>i/(data.length-1)*(W-24)+12,py=v=>H-16-((v-mn)/(mx-mn))*(H-40);
+ x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));
+ x.lineTo(px(data.length-1),H-8);x.lineTo(px(0),H-8);x.closePath();
+ x.fillStyle="rgba(61,220,151,.10)";x.fill();
+ x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));
+ x.strokeStyle=color;x.lineWidth=2.5;x.lineJoin="round";x.stroke();
+ const l=data.length-1;x.beginPath();x.arc(px(l),py(data[l]),5,0,7);x.fillStyle=color;x.fill();
+ x.fillStyle="#7e927f";x.font="11px JetBrains Mono";x.fillText(data[l].toFixed(1),px(l)-34,py(data[l])-12);
+}
+const wave=(base,amp,n=32)=>Array.from({length:n},(_,i)=>base+Math.sin(i/3.4)*amp+Math.sin(i/1.9)*amp*.35);
+function bindRows(scope){document.querySelectorAll(scope+" tr[data-sn],"+scope+" .board-row[data-sn]").forEach(el=>el.onclick=()=>{current=SN.find(s=>s.id==el.dataset.sn);go("detail")})}
+
 function overview(){
- const avg=(SN.reduce((a,s)=>a+s.health,0)/SN.length).toFixed(1);
- $("kpis").innerHTML=[[avg,"NETWORK HEALTH","good"],["128","SUBNETS TRACKED",""],["412ms","MEDIAN P95","cyan"],["$0.018","BEST $/1K","good"],["0.37%","ERROR RATE","amber"]].map(k=>`<div class="card kpi"><b class="${k[2]}">${k[0]}</b><span>${k[1]}</span></div>`).join("");
- const r=ranked()[0];$("recName").textContent=`SN${r.id} · ${r.name}`;$("recScore").textContent=score(r).toFixed(1);
- $("recWhy").textContent=`${r.health}% health, ${r.p95}ms p95, $${r.cost.toFixed(3)}/1k for ${task.toLowerCase()} — best healthy price inside your latency target.`;
- $("leader").innerHTML=ranked().slice(0,6).map(s=>`<tr data-sn="${s.id}"><td>SN${s.id} ${s.name}</td><td class="good">${s.health}%</td><td>${s.p95}ms</td><td>$${s.cost.toFixed(3)}</td><td class="hide">${s.err}%</td></tr>`).join("");
- document.querySelectorAll("tr[data-sn]").forEach(tr=>tr.onclick=()=>{current=SN.find(s=>s.id==tr.dataset.sn);go("detail")});
- $("alerts").innerHTML=[["g","SN64 Chutes","Health above 97% for 6h — promoted to primary inference route."],["","SN44 Score","EU probe latency +18% — watching, still routable."],["r","SN9 Pretrain","Capacity low — deprioritized for burst workloads."]].map(a=>`<div class="alert ${a[0]}"><b class="mono">${a[1]}</b><div class="mut">${a[2]}</div></div>`).join("");
- line("healthChart",wave(94.2,1.6),"#34f5a2",true)}
-function rank(){
- $("budgetVal").textContent="$"+(+$("budget").value/1000).toFixed(3);$("latVal").textContent=$("latency").value+"ms";$("qVal").textContent=$("quality").value+"%";
+ const avg=SN.reduce((a,s)=>a+s.health,0)/SN.length;
+ const med=[...SN].sort((a,b)=>a.p95-b.p95)[Math.floor(SN.length/2)].p95;
+ const best=Math.min(...SN.map(s=>s.cost));
+ const err=(SN.reduce((a,s)=>a+s.err,0)/SN.length).toFixed(2);
+ $("kpis").innerHTML=[
+  [avg.toFixed(1),"Network health","sample · 10 subnets scored","good"],
+  ["128","Subnets tracked","registry size",""],
+  [med+"ms","Median p95","across scored subnets","cyan"],
+  [money(best),"Best $ / 1k","cheapest healthy route","good"],
+  [err+"%","Mean error rate","probe window","amber"]
+ ].map(k=>`<div class="kpi"><b class="${k[3]}">${k[0]}</b><span>${k[1]}</span><i>${k[2]}</i></div>`).join("");
  const r=ranked();
- $("ranked").innerHTML=r.slice(0,6).map((s,i)=>`<tr data-sn="${s.id}" class="${i===0?"sel":""}"><td>${i+1}</td><td>SN${s.id} ${s.name}</td><td class="good">${score(s).toFixed(1)}</td><td>${s.p95}ms</td><td>$${s.cost.toFixed(3)}</td></tr>`).join("");
- document.querySelectorAll("#ranked tr").forEach(tr=>tr.onclick=()=>{current=SN.find(s=>s.id==tr.dataset.sn);go("detail")});
- $("fallback").innerHTML=fallbackOn?r.slice(0,3).map((s,i)=>`${i===0?"PRIMARY":"FALLBACK "+i} → SN${s.id} ${s.name}`).join("<br>"):"OFF — single route, no safety net";
- $("trace").textContent=`$ tao-router route --task ${task.toLowerCase()} --budget $${(+$("budget").value/1000).toFixed(3)}/1k --p95 ${$("latency").value}ms\nprobing ${SN.length} candidate subnets… health gate ≥ 89%\n${r.slice(0,3).map((s,i)=>`  ${i+1}. SN${s.id} ${s.name}  score ${score(s).toFixed(1)}  ${s.p95}ms  $${s.cost.toFixed(3)}/1k  err ${s.err}%`).join("\n")}\n→ route: SN${r[0].id} ${r[0].name}${fallbackOn?`  fallback: SN${r[1].id} → SN${r[2].id}`:""}\n✓ estimated saving vs priciest healthy: ${Math.round((1-r[0].cost/Math.max(...SN.map(s=>s.cost)))*100)}%`;
- const c=$("costChart"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);
- r.slice(0,6).forEach((s,i)=>{const y=18+i*34;x.fillStyle="#7fa28d";x.font="11px JetBrains Mono";x.fillText("SN"+s.id,0,y+11);
-  x.fillStyle="#12261b";x.fillRect(52,y,360,14);x.fillStyle=i===0?"#34f5a2":"#22d3ee";x.fillRect(52,y,360*(1-s.cost/.04),14);
-  x.fillStyle="#e8f5ec";x.fillText("$"+s.cost.toFixed(3),422,y+11)});
- overviewRecOnly()}
-function overviewRecOnly(){const r=ranked()[0];$("recName").textContent=`SN${r.id} · ${r.name}`;$("recScore").textContent=score(r).toFixed(1);$("recBar").style.width=score(r)+"%"}
-function drawDetail(){const s=current;$("dTitle").textContent=`SN${s.id} · ${s.name}`;$("dDesc").textContent=s.desc;
- $("dKpis").innerHTML=[[s.health+"%","HEALTH","good"],[s.p95+"ms","P95 LATENCY","cyan"],["$"+s.cost.toFixed(3),"COST /1K","good"],[s.err+"%","ERROR RATE","amber"],[s.cap,"CAPACITY",""]].map(k=>`<div class="card kpi"><b class="${k[2]}">${k[0]}</b><span>${k[1]}</span></div>`).join("");
- line("dChart",wave(s.health,1.8),"#22d3ee",true);
- const parts=[["Compute",.62],["Network",.18],["Router margin",.08],["Buffer",.12]];
- $("dCost").innerHTML=parts.map(p=>`<div class="row mono" style="margin:10px 0"><span>${p[0]}</span><b>$${(s.cost*p[1]).toFixed(4)}</b></div><div class="bar"><i style="width:${p[1]*100}%"></i></div>`).join("");
- $("dRegions").innerHTML=[["US-East",s.p95-40],["EU-West",s.p95+25],["APAC",s.p95+95]].map(r=>`<div class="row mono" style="margin:9px 0"><span>${r[0]}</span><b class="${r[1]<600?"good":"amber"}">${r[1]}ms</b></div>`).join("");
- $("dEvents").innerHTML=[["g","Probe sweep clean","All regions responding inside target."],["","Price tick","Cost per 1k moved with demand curve."],["g","Capacity added","New miners registered, headroom improved."]].map(a=>`<div class="alert ${a[0]}"><b class="mono">${a[1]}</b><div class="mut">${a[2]}</div></div>`).join("")}
-function pinCurrent(){pinned=current.id;$("pinOut").textContent=`✓ SN${current.id} pinned as primary. Fallback chain rebuilt in Router.`;toast(`SN${current.id} pinned as primary`);rank()}
-["Inference","Prediction","Text","Agents","Vision"].forEach(t=>{const b=document.createElement("button");b.textContent=t.toUpperCase();if(t===task)b.className="on";
- b.onclick=()=>{task=t;document.querySelectorAll("#taskSeg button").forEach(x=>x.classList.toggle("on",x===b));rank()};$("taskSeg").appendChild(b)});
-document.querySelectorAll("#fbSeg button").forEach(b=>b.onclick=()=>{fallbackOn=+b.dataset.v;document.querySelectorAll("#fbSeg button").forEach(x=>x.classList.toggle("on",x===b));rank()});
-["budget","latency","quality"].forEach(id=>$(id).addEventListener("input",rank));
-$("runBtn").onclick=()=>{const r=ranked()[0];$("runOut").textContent=" routing…";setTimeout(()=>{$("runOut").innerHTML=` ✓ simulated via SN${r.id} in ${r.p95}ms · $${r.cost.toFixed(3)}/1k`;toast("Route simulation complete")},650)};
-overview();rank();drawDetail();
+ $("board").innerHTML=r.slice(0,5).map((s,i)=>`
+  <div class="board-row ${i===0?"sel":""}" data-sn="${s.id}">
+   <div class="sn">SN${s.id} <span>${s.name} · ${s.task}</span></div>
+   <span class="num small">${s.p95}ms · ${money(s.cost)}/1k</span>
+   <span class="tag ${i===0?"primary":i<3?"fb":""}">${i===0?"PRIMARY":i<3?"FALLBACK "+i:"STANDBY"}</span>
+  </div>`).join("");
+ $("boardFootL").textContent="HEALTH GATE ≥ 89 · "+SN.length+" CANDIDATES SCORED";
+ $("boardFootR").textContent="SCORE "+score(r[0]).toFixed(1);
+ $("leader").innerHTML=r.slice(0,7).map(s=>`<tr data-sn="${s.id}">
+  <td class="sn-name">SN${s.id} <span>${s.name}</span></td><td class="mut">${s.task}</td>
+  <td class="r num good">${s.health}%</td><td class="r num">${s.p95}ms</td>
+  <td class="r num">${money(s.cost)}</td><td class="r num hide">${s.err}%</td></tr>`).join("");
+ bindRows("#overview");
+ $("alerts").innerHTML=[
+  ["g","SN64 Chutes promoted to primary","Health above 97% across the probe window; cheapest route inside a 700ms target.","SAMPLE FEED"],
+  ["","SN44 Score latency drifting","EU probe p95 up 18% against its baseline. Still routable, score reduced.","SAMPLE FEED"],
+  ["r","SN9 Pretrain capacity low","Thin headroom for burst workloads. Deprioritized until capacity recovers.","SAMPLE FEED"]
+ ].map(a=>`<div class="alert ${a[0]}"><span class="pt"></span><div><b>${a[1]}</b> <time>${a[3]}</time><p>${a[2]}</p></div></div>`).join("");
+ line("healthChart",wave(avg,1.4),"#3ddc97");
+ $("healthNow").textContent="NOW "+avg.toFixed(1);
+ recOnly();
+}
+function recOnly(){
+ const r=ranked()[0];
+ $("recName").textContent=`SN${r.id} · ${r.name}`;
+ $("recWhy").textContent=`${r.health}% health, ${r.p95}ms p95, ${money(r.cost)} per 1k for ${task.toLowerCase()} — the best healthy price inside your current budget and latency settings.`;
+ $("recScore").textContent=score(r).toFixed(1)+" / 100";
+ $("recBar").style.width=score(r)+"%";
+}
+
+function rank(){
+ const budget=+$("budget").value/1000,lat=+$("latency").value,vol=+$("volume").value;
+ $("budgetVal").textContent=money(budget);$("latVal").textContent=lat+"ms";
+ $("qVal").textContent=$("quality").value+"%";$("volVal").textContent=vol+"M req/mo";
+ const r=ranked(),top=r[0],p=parts(top);
+ $("ranked").innerHTML=r.slice(0,7).map((s,i)=>`<tr data-sn="${s.id}" class="${i===0?"sel":""}">
+  <td class="num mut">${i+1}</td><td class="sn-name">SN${s.id} <span>${s.name}</span></td>
+  <td><span class="scorebar"><i style="width:${score(s)}%"></i></span><span class="num">${score(s).toFixed(1)}</span></td>
+  <td class="r num">${s.p95}ms</td><td class="r num">${money(s.cost)}</td></tr>`).join("");
+ bindRows("#router");
+ const chain=fallbackOn?r.slice(0,3):r.slice(0,1);
+ $("chainTag").textContent=fallbackOn?"3 DEEP":"SINGLE ROUTE";
+ $("chain").innerHTML=chain.map((s,i)=>`
+  ${i?'<span class="arrow">→</span>':""}
+  <div class="node ${i===0?"primary":""}"><span class="lab">${i===0?"Primary":"Fallback "+i}</span>
+  <b>SN${s.id} ${s.name}</b><small>${s.p95}ms · ${money(s.cost)}/1k · score ${score(s).toFixed(1)}</small></div>`).join("");
+ const monthly=top.cost*vol*1000;
+ const priciest=Math.max(...SN.filter(s=>s.task===task).map(s=>s.cost),top.cost);
+ const saved=Math.max(0,(priciest-top.cost)*vol*1000);
+ $("estimate").innerHTML=[
+  ["$"+monthly.toLocaleString(undefined,{maximumFractionDigits:0}),"Est. monthly cost"],
+  ["$"+saved.toLocaleString(undefined,{maximumFractionDigits:0}),"Saved vs priciest "+task.toLowerCase()],
+  [top.p95+"ms","Expected p95"]
+ ].map(e=>`<div><b>${e[0]}</b><span>${e[1]}</span></div>`).join("");
+ $("breakTag").textContent="SN"+top.id+" "+top.name.toUpperCase();
+ const rows=[["Health",p.health,55],["Cost vs budget",p.cost,25],["Latency vs target",p.latency,20]];
+ $("breakdown").innerHTML=rows.map(b=>`<div class="break-row"><span class="mut">${b[0]}</span>
+   <span class="bar"><i style="width:${Math.min(100,b[1]/b[2]*100)}%"></i></span>
+   <span class="num">+${b[1].toFixed(1)}</span></div>`).join("")
+  +(p.pen?`<div class="break-row"><span class="mut">Penalties</span><span class="small">${p.notes.filter(n=>n.includes("−")).join(" · ")}</span><span class="num red">−${p.pen}</span></div>`:"")
+  +(p.pin?`<div class="break-row"><span class="mut">Pin override</span><span class="small">pinned by you</span><span class="num good">+30</span></div>`:"")
+  +`<div class="break-row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:14px"><b>Total score</b><span></span><b class="num good">${p.total.toFixed(1)}</b></div>`;
+ $("trace").textContent=
+`$ tao-router route --task ${task.toLowerCase()} --budget ${money(budget)}/1k --p95 ${lat}ms --quality ${$("quality").value}%
+probing ${SN.length} candidate subnets · health gate ≥ 89 · sample telemetry
+${r.slice(0,4).map((s,i)=>`  ${i+1}. SN${s.id} ${s.name.padEnd(10)} score ${score(s).toFixed(1).padStart(5)}  ${String(s.p95).padStart(4)}ms  ${money(s.cost)}/1k  err ${s.err}%${parts(s).notes.length?"  ["+parts(s).notes.join(", ")+"]":""}`).join("\n")}
+→ primary: SN${top.id} ${top.name}${fallbackOn?`   fallback: SN${r[1].id} ${r[1].name} → SN${r[2].id} ${r[2].name}`:"   fallback: OFF — no safety net"}
+✓ est. $${monthly.toFixed(0)}/mo at ${vol}M requests · saving $${saved.toFixed(0)}/mo vs priciest healthy ${task.toLowerCase()} route`;
+ recOnly(); overviewBoardOnly();
+}
+function overviewBoardOnly(){
+ const r=ranked();
+ const b=$("board"); if(!b)return;
+ b.innerHTML=r.slice(0,5).map((s,i)=>`
+  <div class="board-row ${i===0?"sel":""}" data-sn="${s.id}">
+   <div class="sn">SN${s.id} <span>${s.name} · ${s.task}</span></div>
+   <span class="num small">${s.p95}ms · ${money(s.cost)}/1k</span>
+   <span class="tag ${i===0?"primary":i<3?"fb":""}">${i===0?"PRIMARY":i<3?"FALLBACK "+i:"STANDBY"}</span>
+  </div>`).join("");
+ $("boardFootR").textContent="SCORE "+score(r[0]).toFixed(1);
+ bindRows("#overview");
+}
+
+function drawDetail(){
+ const s=current;
+ $("dTitle").textContent=`SN${s.id} · ${s.name}`;
+ $("dDesc").textContent=s.desc;
+ $("dKpis").innerHTML=[
+  [s.health+"%","Health","probe window","good"],[s.p95+"ms","p95 latency","median region","cyan"],
+  [money(s.cost),"Cost / 1k","current sample price","good"],[s.err+"%","Error rate","probe window","amber"],
+  [s.cap,"Capacity",s.task+" subnet",""]
+ ].map(k=>`<div class="kpi"><b class="${k[3]}">${k[0]}</b><span>${k[1]}</span><i>${k[2]}</i></div>`).join("");
+ line("dChart",wave(s.health,1.6),"#38bdf8");
+ $("dHealthTag").textContent=s.health>=95?"HEALTHY":s.health>=92?"STABLE":"WATCH";
+ $("dHealthNow").textContent="NOW "+s.health+"%";
+ $("dCostTotal").textContent=money(s.cost)+" /1k";
+ const split=[["Compute",.62],["Network",.18],["Router margin",.08],["Failover buffer",.12]];
+ $("dCost").innerHTML=split.map(x=>`<div class="break-row"><span class="mut">${x[0]}</span>
+   <span class="bar"><i style="width:${x[1]*100}%"></i></span><span class="num">$${(s.cost*x[1]).toFixed(4)}</span></div>`).join("");
+ $("dRegions").innerHTML=[["US-East",s.p95-42],["EU-West",s.p95+24],["APAC",s.p95+96],["SA-East",s.p95+140]].map(r=>
+  `<tr><td>${r[0]}</td><td class="r num">${r[1]}ms</td>
+   <td class="r"><span class="tag ${r[1]<600?"primary":"fb"}">${r[1]<600?"INSIDE TARGET":"SLOW"}</span></td></tr>`).join("");
+ $("dEvents").innerHTML=[
+  ["g","Probe sweep clean","All regions responding; error rate inside the gate.","SAMPLE"],
+  ["","Price tick","Cost per 1k moved with the demand curve; ranking updated.","SAMPLE"],
+  ["g","Capacity check","Miner headroom sufficient for the current fallback position.","SAMPLE"]
+ ].map(a=>`<div class="alert ${a[0]}"><span class="pt"></span><div><b>${a[1]}</b> <time>${a[3]}</time><p>${a[2]}</p></div></div>`).join("");
+ const alts=ranked().filter(x=>x.id!==s.id&&x.task===s.task).slice(0,4);
+ $("dAlts").innerHTML=(alts.length?alts:ranked().filter(x=>x.id!==s.id).slice(0,4)).map(x=>
+  `<tr data-sn="${x.id}"><td class="sn-name">SN${x.id} <span>${x.name}</span></td>
+   <td class="r num good">${x.health}%</td><td class="r num">${x.p95}ms</td><td class="r num">${money(x.cost)}</td></tr>`).join("");
+ bindRows("#detail");
+}
+function pinCurrent(){
+ pinned=current.id;
+ $("pinOut").textContent=`SN${current.id} PINNED AS PRIMARY · FALLBACK CHAIN REBUILT BEHIND IT`;
+ toast(`SN${current.id} ${current.name} pinned as primary`);
+ rank();
+}
+
+/* controls */
+const PRESETS=[
+ ["Cheapest healthy",{budget:15,latency:1000,quality:20}],
+ ["Balanced",{budget:25,latency:700,quality:60}],
+ ["Fastest reliable",{budget:45,latency:450,quality:90}],
+ ["Burst traffic",{budget:35,latency:600,quality:75,volume:80}]
+];
+PRESETS.forEach((p,i)=>{
+ const b=document.createElement("button");b.textContent=p[0];if(i===1)b.className="on";
+ b.onclick=()=>{document.querySelectorAll("#presets button").forEach(x=>x.classList.toggle("on",x===b));
+  Object.entries(p[1]).forEach(([k,v])=>$(k).value=v);rank();toast(p[0]+" preset applied")};
+ $("presets").appendChild(b);
+});
+["Inference","Prediction","Text","Agents","Vision"].forEach(t=>{
+ const b=document.createElement("button");b.textContent=t;if(t===task)b.className="on";
+ b.onclick=()=>{task=t;document.querySelectorAll("#taskSeg button").forEach(x=>x.classList.toggle("on",x===b));rank()};
+ $("taskSeg").appendChild(b);
+});
+document.querySelectorAll("#fbSeg button").forEach(b=>b.onclick=()=>{
+ fallbackOn=+b.dataset.v;
+ document.querySelectorAll("#fbSeg button").forEach(x=>x.classList.toggle("on",x===b));rank();
+});
+["budget","latency","quality","volume"].forEach(id=>$(id).addEventListener("input",()=>{
+ document.querySelectorAll("#presets button").forEach(x=>x.classList.remove("on"));rank();
+}));
+$("runBtn").onclick=()=>{
+ const r=ranked()[0];$("runOut").textContent="routing…";
+ setTimeout(()=>{$("runOut").textContent=`✓ simulated via SN${r.id} ${r.name} · ${r.p95}ms · ${money(r.cost)}/1k`;
+  toast("Route simulation complete")},600);
+};
+$("copyTrace").onclick=async()=>{
+ try{await navigator.clipboard.writeText($("trace").textContent);toast("Decision trace copied")}
+ catch(e){toast("Copy blocked by browser — select the trace manually")}
+};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>go(b.dataset.go));
+
+/* reveal on scroll */
+let io;
+function observeReveals(){
+ if(!("IntersectionObserver" in window)){document.querySelectorAll(".reveal").forEach(e=>e.classList.add("in"));return}
+ io=io||new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.08});
+ document.querySelectorAll(".reveal:not(.in)").forEach(e=>io.observe(e));
+}
+overview();rank();drawDetail();observeReveals();
 </script></body></html>
