@@ -99,6 +99,7 @@ td.r,th.r{text-align:right}
 .bar{height:7px;background:#16211a;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint);border-radius:99px;transition:width .5s}
 .row{display:flex;justify-content:space-between;gap:14px;align-items:center}
 canvas{width:100%;height:216px;display:block}
+canvas.chart-sm{height:104px}
 .alert{display:grid;grid-template-columns:8px 1fr;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}
 .alert:last-child{border-bottom:0;padding-bottom:2px}
 .alert .pt{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--amber)}
@@ -178,6 +179,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;margin-top:8px}
  .hide{display:none}section.blk{padding:48px 0}.hero{padding:48px 0 40px}
  .break-row{grid-template-columns:110px 1fr 56px}
 }
+@media(max-width:640px){canvas{height:176px}canvas.chart-sm{height:92px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style></head><body>
 
@@ -230,8 +232,8 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;margin-top:8px}
      <div class="bar" style="margin:9px 0 18px"><i id="recBar" style="width:0%"></i></div>
      <button class="btn sm" onclick="go('router')">Tune this route →</button>
     </div>
-    <div class="card"><div class="card-h"><span class="lab">Network health · 24h</span><span class="tag">▲ STABLE</span></div>
-     <canvas id="healthChart" width="640" height="216"></canvas>
+    <div class="card"><div class="card-h"><span class="lab">Network health · 24h</span><span class="tag">● ROLLING SAMPLE</span></div>
+     <canvas id="healthChart" width="640" height="216" role="img" aria-label="Rolling sample network health chart"></canvas>
      <div class="row small mono"><span>24H AGO</span><span id="healthNow">—</span></div>
     </div>
    </div>
@@ -321,6 +323,11 @@ route.trace;      <span class="cm">// scores, prices, saving</span></pre>
 
  <div class="preset" id="presets" aria-label="Route presets"></div>
 
+ <div class="card" style="margin-bottom:20px"><div class="card-h"><span class="lab">Network health · 24h</span><span class="tag">● ROLLING SAMPLE</span></div>
+  <canvas id="routerChart" class="chart-sm" width="960" height="104" role="img" aria-label="Rolling sample network health chart"></canvas>
+  <div class="row small mono"><span>24H AGO</span><span id="routerHealthNow">—</span></div>
+ </div>
+
  <div class="grid g2" style="align-items:start">
   <div class="card">
    <div class="card-h"><span class="lab">Request configuration</span><span class="tag">LIVE RE-RANK</span></div>
@@ -393,7 +400,7 @@ route.trace;      <span class="cm">// scores, prices, saving</span></pre>
  <section class="blk reveal">
   <div class="grid g2">
    <div class="card"><div class="card-h"><span class="lab">Health · 24h</span><span class="tag" id="dHealthTag">—</span></div>
-    <canvas id="dChart" width="680" height="216"></canvas>
+    <canvas id="dChart" width="680" height="216" role="img" aria-label="Rolling sample subnet health chart"></canvas>
     <div class="row small mono"><span>24H AGO</span><span id="dHealthNow">—</span></div>
     <p class="small" style="margin:14px 0 0">Sample series generated from this subnet's health figure for the prototype. Production plots probe history per region.</p>
    </div>
@@ -464,7 +471,7 @@ function go(p){
  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===p));
  document.querySelectorAll(".tabs button,.topnav button").forEach(b=>b.classList.toggle("on",b.dataset.go===p));
  window.scrollTo({top:0,behavior:"smooth"});
- if(p==="detail")drawDetail(); if(p==="router")rank(); observeReveals();
+ if(p==="detail")drawDetail(); if(p==="router")rank(); observeReveals(); startCharts();
 }
 function parts(s){
  const budget=+$("budget").value/1000,lat=+$("latency").value,q=+$("quality").value/100;
@@ -481,21 +488,103 @@ function parts(s){
 }
 const score=s=>parts(s).total;
 const ranked=()=>[...SN].sort((a,b)=>score(b)-score(a));
-function line(cv,data,color){
- const c=$(cv);if(!c)return;const x=c.getContext("2d"),W=c.width,H=c.height;x.clearRect(0,0,W,H);
- x.strokeStyle="#1d2a21";x.lineWidth=1;
- for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,H*i/4);x.lineTo(W,H*i/4);x.stroke()}
- const mn=Math.min(...data)-1.5,mx=Math.max(...data)+1.5;
- const px=i=>i/(data.length-1)*(W-24)+12,py=v=>H-16-((v-mn)/(mx-mn))*(H-40);
- x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));
- x.lineTo(px(data.length-1),H-8);x.lineTo(px(0),H-8);x.closePath();
- x.fillStyle="rgba(61,220,151,.10)";x.fill();
- x.beginPath();data.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));
- x.strokeStyle=color;x.lineWidth=2.5;x.lineJoin="round";x.stroke();
- const l=data.length-1;x.beginPath();x.arc(px(l),py(data[l]),5,0,7);x.fillStyle=color;x.fill();
- x.fillStyle="#7e927f";x.font="11px JetBrains Mono";x.fillText(data[l].toFixed(1),px(l)-34,py(data[l])-12);
+/* Animated rolling health charts — one shared rAF loop for every page.
+   Sample telemetry only: the line scrolls and pulses, it is not a live feed.
+   Pauses off-screen / on hidden tabs; static frame under reduced motion. */
+const charts=new Map();
+const motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
+let chartFrame=0,lastChartDraw=0;
+const avgHealth=()=>SN.reduce((a,s)=>a+s.health,0)/SN.length;
+function chartValue(chart,x,t){
+ const p=x*7.2-t*.85;
+ const v=chart.base+Math.sin(p)*chart.amp+Math.sin(p*2.17+1.3)*chart.amp*.34+Math.sin(p*.43-.6)*chart.amp*.28;
+ return Math.max(50,Math.min(99.9,v));
 }
-const wave=(base,amp,n=32)=>Array.from({length:n},(_,i)=>base+Math.sin(i/3.4)*amp+Math.sin(i/1.9)*amp*.35);
+function chartInView(chart){
+ const r=chart.canvas.getBoundingClientRect();
+ return r.width>40&&r.height>40&&r.bottom>0&&r.top<window.innerHeight;
+}
+function drawChart(chart,t){
+ const c=chart.canvas;if(!c.isConnected||!chartInView(chart))return;
+ const rect=c.getBoundingClientRect();
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ const W=Math.round(rect.width*dpr),H=Math.round(rect.height*dpr);
+ if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+ const x=c.getContext("2d"),w=rect.width,h=rect.height;
+ x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+ const padL=4,padR=20,padT=18,padB=14;
+ x.strokeStyle="#1d2a21";x.lineWidth=1;
+ for(let i=1;i<4;i++){const gy=padT+(h-padT-padB)*i/4;x.beginPath();x.moveTo(0,gy);x.lineTo(w,gy);x.stroke()}
+ const span=chart.amp*2.1+.8,mn=chart.base-span,mx=chart.base+span;
+ const n=Math.max(28,Math.min(64,Math.round(w/14)));
+ const pts=Array.from({length:n},(_,i)=>{
+  const fx=i/(n-1),v=chartValue(chart,fx,t);
+  return[padL+fx*(w-padL-padR),padT+(1-(v-mn)/(mx-mn))*(h-padT-padB),v];
+ });
+ const trace=()=>{
+  x.beginPath();x.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<n-1;i++){
+   const mxp=(pts[i][0]+pts[i+1][0])/2,myp=(pts[i][1]+pts[i+1][1])/2;
+   x.quadraticCurveTo(pts[i][0],pts[i][1],mxp,myp);
+  }
+  x.lineTo(pts[n-1][0],pts[n-1][1]);
+ };
+ trace();x.lineTo(pts[n-1][0],h-6);x.lineTo(pts[0][0],h-6);x.closePath();
+ x.fillStyle=chart.fill;x.fill();
+ trace();x.strokeStyle=chart.color;x.lineWidth=2.5;x.lineJoin="round";x.lineCap="round";x.stroke();
+ const[ex,ey,ev]=pts[n-1];
+ if(!motionQuery.matches){
+  /* pulse dots travelling along the line */
+  trace();x.save();x.globalAlpha=.45;x.strokeStyle=chart.color;x.lineWidth=4.5;
+  x.setLineDash([0.1,17]);x.lineDashOffset=-t*52;x.stroke();x.restore();
+  /* expanding ring on the live endpoint */
+  const phase=(t*1.15+chart.phase)%1;
+  x.beginPath();x.arc(ex,ey,6+phase*15,0,7);
+  x.strokeStyle=chart.color;x.globalAlpha=(1-phase)*.5;x.lineWidth=1.6;x.stroke();x.globalAlpha=1;
+ }
+ x.beginPath();x.arc(ex,ey,4.6,0,7);x.fillStyle=chart.color;x.fill();
+ x.beginPath();x.arc(ex,ey,1.8,0,7);x.fillStyle="#04120a";x.fill();
+ const label=ev.toFixed(1);
+ x.font="11px JetBrains Mono";x.fillStyle="#7e927f";
+ const tw=x.measureText(label).width;
+ x.fillText(label,Math.max(2,Math.min(ex-tw-11,w-tw-4)),Math.max(13,Math.min(ey-12,h-8)));
+ if(chart.nowId&&t-chart.lastLabel>.25){
+  chart.lastLabel=t;
+  const el=$(chart.nowId);if(el)el.textContent="NOW "+ev.toFixed(1)+chart.suffix;
+ }
+}
+function chartLoop(now){
+ chartFrame=0;
+ if(motionQuery.matches||document.hidden)return;
+ if(![...charts.values()].some(chartInView))return;
+ if(now-lastChartDraw>=33){lastChartDraw=now;charts.forEach(ch=>drawChart(ch,now/1000))}
+ chartFrame=requestAnimationFrame(chartLoop);
+}
+function startCharts(){
+ if(motionQuery.matches){charts.forEach(ch=>drawChart(ch,ch.phase));return}
+ if(!chartFrame&&!document.hidden)chartFrame=requestAnimationFrame(chartLoop);
+}
+function line(id,base,color,opts={}){
+ const canvas=$(id);if(!canvas)return;
+ let chart=charts.get(id);
+ if(!chart){
+  chart={canvas,phase:charts.size*1.7,lastLabel:0};
+  charts.set(id,chart);
+  if("ResizeObserver" in window)
+   new ResizeObserver(()=>{drawChart(chart,motionQuery.matches?chart.phase:performance.now()/1000);startCharts()}).observe(canvas);
+ }
+ Object.assign(chart,{base,color,amp:opts.amp||1.4,
+  fill:opts.fill||"rgba(61,220,151,.10)",nowId:opts.nowId||null,suffix:opts.suffix||""});
+ drawChart(chart,motionQuery.matches?chart.phase:performance.now()/1000);
+ startCharts();
+}
+window.addEventListener("scroll",startCharts,{passive:true});
+window.addEventListener("resize",startCharts);
+document.addEventListener("visibilitychange",startCharts);
+if(motionQuery.addEventListener)motionQuery.addEventListener("change",()=>{
+ if(motionQuery.matches&&chartFrame){cancelAnimationFrame(chartFrame);chartFrame=0}
+ startCharts();
+});
 function bindRows(scope){document.querySelectorAll(scope+" tr[data-sn],"+scope+" .board-row[data-sn]").forEach(el=>el.onclick=()=>{current=SN.find(s=>s.id==el.dataset.sn);go("detail")})}
 
 function overview(){
@@ -529,7 +618,7 @@ function overview(){
   ["","SN44 Score latency drifting","EU probe p95 up 18% against its baseline. Still routable, score reduced.","SAMPLE FEED"],
   ["r","SN9 Pretrain capacity low","Thin headroom for burst workloads. Deprioritized until capacity recovers.","SAMPLE FEED"]
  ].map(a=>`<div class="alert ${a[0]}"><span class="pt"></span><div><b>${a[1]}</b> <time>${a[3]}</time><p>${a[2]}</p></div></div>`).join("");
- line("healthChart",wave(avg,1.4),"#3ddc97");
+ line("healthChart",avg,"#3ddc97",{amp:1.4,nowId:"healthNow"});
  $("healthNow").textContent="NOW "+avg.toFixed(1);
  recOnly();
 }
@@ -579,6 +668,7 @@ probing ${SN.length} candidate subnets · health gate ≥ 89 · sample telemetry
 ${r.slice(0,4).map((s,i)=>`  ${i+1}. SN${s.id} ${s.name.padEnd(10)} score ${score(s).toFixed(1).padStart(5)}  ${String(s.p95).padStart(4)}ms  ${money(s.cost)}/1k  err ${s.err}%${parts(s).notes.length?"  ["+parts(s).notes.join(", ")+"]":""}`).join("\n")}
 → primary: SN${top.id} ${top.name}${fallbackOn?`   fallback: SN${r[1].id} ${r[1].name} → SN${r[2].id} ${r[2].name}`:"   fallback: OFF — no safety net"}
 ✓ est. $${monthly.toFixed(0)}/mo at ${vol}M requests · saving $${saved.toFixed(0)}/mo vs priciest healthy ${task.toLowerCase()} route`;
+ line("routerChart",avgHealth(),"#3ddc97",{amp:1.4,nowId:"routerHealthNow"});
  recOnly(); overviewBoardOnly();
 }
 function overviewBoardOnly(){
@@ -603,7 +693,7 @@ function drawDetail(){
   [money(s.cost),"Cost / 1k","current sample price","good"],[s.err+"%","Error rate","probe window","amber"],
   [s.cap,"Capacity",s.task+" subnet",""]
  ].map(k=>`<div class="kpi"><b class="${k[3]}">${k[0]}</b><span>${k[1]}</span><i>${k[2]}</i></div>`).join("");
- line("dChart",wave(s.health,1.6),"#38bdf8");
+ line("dChart",s.health,"#38bdf8",{amp:1.25,fill:"rgba(56,189,248,.10)",nowId:"dHealthNow",suffix:"%"});
  $("dHealthTag").textContent=s.health>=95?"HEALTHY":s.health>=92?"STABLE":"WATCH";
  $("dHealthNow").textContent="NOW "+s.health+"%";
  $("dCostTotal").textContent=money(s.cost)+" /1k";
